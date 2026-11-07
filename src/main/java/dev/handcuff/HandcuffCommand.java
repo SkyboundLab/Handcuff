@@ -52,13 +52,6 @@ public class HandcuffCommand implements BasicCommand {
         }
         switch (args[0].toLowerCase()) {
             case "list" -> sendList(sender);
-            case "debug" -> {
-                if (!sender.hasPermission("handcuff.admin")) {
-                    sender.sendMessage(Component.text("You don't have permission to debug Handcuff.", NamedTextColor.RED));
-                    return;
-                }
-                sendDebug(sender);
-            }
             case "reload" -> {
                 if (!sender.hasPermission("handcuff.admin")) {
                     sender.sendMessage(Component.text("You don't have permission to reload Handcuff.", NamedTextColor.RED));
@@ -170,22 +163,6 @@ public class HandcuffCommand implements BasicCommand {
         return manager.canUncuff(sender, cuffed);
     }
 
-    private void sendDebug(CommandSender sender) {
-        var cuffs = manager.cuffs();
-        sender.sendMessage(Component.text("Handcuff debug: " + cuffs.size() + " cuff(s), visual=" + manager.visual()
-                + ", marked lead slimes loaded: " + manager.countMarkedLeadSlimes(), NamedTextColor.AQUA));
-        for (HandcuffManager.Cuff cuff : cuffs.values()) {
-            Player cuffed = Bukkit.getPlayer(cuff.cuffed());
-            Player cuffer = Bukkit.getPlayer(cuff.cuffer());
-            String where = cuffed != null && cuffer != null
-                    ? "distance " + String.format("%.1f", cuffed.getLocation().distance(cuffer.getLocation()))
-                    : "offline";
-            sender.sendMessage(Component.text("  " + manager.nameOf(cuff.cuffed()) + " <- "
-                    + manager.nameOf(cuff.cuffer()) + " | " + where
-                    + " | lead slime: " + manager.describeLeadVisual(cuff.cuffed()), NamedTextColor.GRAY));
-        }
-    }
-
     private void sendList(CommandSender sender) {
         var cuffs = manager.cuffs();
         if (cuffs.isEmpty()) {
@@ -206,7 +183,7 @@ public class HandcuffCommand implements BasicCommand {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text("Handcuff — no command needed: right-click a player with a lead to cuff them, right-click again to release, or cut them free with shears.", NamedTextColor.AQUA));
-        sender.sendMessage(Component.text("  Commands (fallback): /handcuff <player>  /unhandcuff <player>  /handcuff list  /handcuff reload  /handcuff uuid <player>  /handcuff debug", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  Commands (fallback): /handcuff <player>  /unhandcuff <player>  /handcuff list  /handcuff reload  /handcuff uuid <player>", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  Who can cuff is set in config.yml (cuffers mode ALL or a UUID list).", NamedTextColor.GRAY));
     }
 
@@ -218,7 +195,7 @@ public class HandcuffCommand implements BasicCommand {
         if (args.length == 1) {
             String prefix = args[0].toLowerCase();
             List<String> out = new ArrayList<>();
-            for (String s : List.of("list", "reload", "uuid", "help", "debug")) {
+            for (String s : List.of("list", "reload", "uuid", "help")) {
                 if (s.startsWith(prefix)) out.add(s);
             }
             for (Player p : Bukkit.getOnlinePlayers()) {
