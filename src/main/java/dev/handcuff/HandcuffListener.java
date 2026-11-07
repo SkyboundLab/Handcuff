@@ -48,7 +48,7 @@ public class HandcuffListener implements Listener {
      *   a lead — the shears take 1 durability, as in vanilla.</li>
      * </ul>
      * The config lists still decide who may cuff / be cuffed, and only
-     * the original cuffer or an admin may release someone. Anything that
+     * the original cuffer may release someone. Anything that
      * is not a cuff attempt is left alone, so normal right-clicking
      * (trading, etc.) still works.
      */
@@ -68,7 +68,7 @@ public class HandcuffListener implements Listener {
             if (heldType == Material.SHEARS) {
                 if (!manager.canUncuff(cuffer, target.getUniqueId())) {
                     cuffer.sendMessage(Component.text("Only " + manager.nameOf(manager.cuffOf(target.getUniqueId()).cuffer())
-                            + ", or an admin, can release " + target.getName() + ".", NamedTextColor.RED));
+                            + " can release " + target.getName() + ".", NamedTextColor.RED));
                     event.setCancelled(true);
                     return;
                 }
@@ -81,7 +81,7 @@ public class HandcuffListener implements Listener {
             if (heldType == manager.cuffItem()) {
                 if (!manager.canUncuff(cuffer, target.getUniqueId())) {
                     cuffer.sendMessage(Component.text("Only " + manager.nameOf(manager.cuffOf(target.getUniqueId()).cuffer())
-                            + ", or an admin, can release " + target.getName() + ".", NamedTextColor.RED));
+                            + " can release " + target.getName() + ".", NamedTextColor.RED));
                     event.setCancelled(true);
                     return;
                 }
@@ -211,13 +211,13 @@ public class HandcuffListener implements Listener {
             return;
         }
         // If a cuffer logs out, their prisoners stay cuffed until they
-        // return or an admin releases them — tell the cuffed players.
+        // return — tell the cuffed players.
         for (HandcuffManager.Cuff cuff : manager.cuffs().values()) {
             if (cuff.cuffer().equals(player.getUniqueId())) {
                 Player cuffed = org.bukkit.Bukkit.getPlayer(cuff.cuffed());
                 if (cuffed != null) {
                     cuffed.sendMessage(net.kyori.adventure.text.Component.text(
-                            player.getName() + " logged out. You are still handcuffed — an admin can release you with /unhandcuff.",
+                            player.getName() + " logged out. You are still handcuffed.",
                             net.kyori.adventure.text.format.NamedTextColor.YELLOW));
                 }
             }

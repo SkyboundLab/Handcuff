@@ -25,7 +25,7 @@ import java.util.List;
  *
  * Who may cuff is decided by config.yml (cuffers mode ALL/LIST), not just
  * by permission: handcuff.use (default: everyone) is also required.
- * Uncuffing is allowed for the original cuffer, console, or handcuff.admin.
+ * Uncuffing is allowed for the original cuffer or console.
  */
 public class HandcuffCommand implements BasicCommand {
 
@@ -109,7 +109,7 @@ public class HandcuffCommand implements BasicCommand {
         if (cuffer == null) {
             // Console cuffing: no player to be the cuffer, so the console
             // acts as cuffer — but the leash needs a player to follow.
-            // Cuff them frozen in place; an admin can uncuff with /unhandcuff.
+            // Cuff them frozen in place.
             // To keep the leash meaningful, require a player cuffer instead.
             sender.sendMessage(Component.text("Console cannot be a cuffer (the leash needs a player to follow). "
                     + "Cuff from in game, or use /handcuff from a player account.", NamedTextColor.RED));
@@ -137,7 +137,7 @@ public class HandcuffCommand implements BasicCommand {
                 return;
             }
             if (!canUncuff(sender, offline.getUniqueId())) {
-                sender.sendMessage(Component.text("Only the player who cuffed them, or an admin, can release them.", NamedTextColor.RED));
+                sender.sendMessage(Component.text("Only the player who cuffed them can release them.", NamedTextColor.RED));
                 return;
             }
             manager.uncuff(offline.getUniqueId());
@@ -150,7 +150,7 @@ public class HandcuffCommand implements BasicCommand {
         }
         if (!canUncuff(sender, target.getUniqueId())) {
             sender.sendMessage(Component.text("Only " + manager.nameOf(manager.cuffOf(target.getUniqueId()).cuffer())
-                    + ", or an admin, can release " + target.getName() + ".", NamedTextColor.RED));
+                    + " can release " + target.getName() + ".", NamedTextColor.RED));
             return;
         }
         manager.uncuff(target.getUniqueId());

@@ -154,7 +154,7 @@ public class HandcuffManager {
     public boolean requireSneak() { return requireSneak; }
     public boolean consumeCuffItem() { return consumeCuffItem; }
 
-    /** May {@code sender} release {@code cuffed}? Original cuffer, console, or handcuff.admin. */
+    /** May {@code sender} release {@code cuffed}? Original cuffer or console. */
     public boolean canUncuff(CommandSender sender, UUID cuffed) {
         if (!(sender instanceof Player p)) return true; // console
         if (sender.hasPermission("handcuff.admin")) return true;
