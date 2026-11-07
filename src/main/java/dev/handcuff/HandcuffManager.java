@@ -6,18 +6,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Slime;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
 import java.io.File;
@@ -40,28 +33,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * A cuff is cuffer-UUID -> cuffed-UUID. The cuffed player cannot move
  * (see HandcuffListener) and the tick below drags them after the cuffer
  * whenever they get too far away — the leash.
- *
- * The leash is shown the way BetterPlayerLeads does it: an invisible,
- * size-1 slime sits at the cuffed player's eye and is leashed to the
- * cuffer, so every client renders a real vanilla lead rope from cuffer
- * to cuffed. Set leash.visual to PARTICLES for the old dotted line,
- * or NONE for no visual at all.
  */
 public class HandcuffManager {
 
     public enum Mode { ALL, LIST }
 
-    /** What the leash looks like. Changeable in config.yml, no restart needed. */
-    public enum Visual { LEAD, PARTICLES, NONE }
-
-    public record Cuff(UUID cuffer, UUID cuffed, long sinceMillis, boolean leadTaken) {
-        public Cuff(UUID cuffer, UUID cuffed, long sinceMillis) {
-            this(cuffer, cuffed, sinceMillis, false);
-        }
-    }
+    public record Cuff(UUID cuffer, UUID cuffed, long sinceMillis) {}
 
     private final HandcuffPlugin plugin;
-    private final NamespacedKey leadMarkerKey;
 
     private Mode cufferMode = Mode.LIST;
     private Set<UUID> cufferUuids = Set.of();
@@ -71,17 +50,14 @@ public class HandcuffManager {
     private double followDistance = 2.0;
     private double pullDistance = 3.0;
     private double teleportDistance = 12.0;
-    private Visual visual = Visual.LEAD;
+    private boolean particles = true;
     private boolean persistCuffs = true;
-
-    // The lead itself: cuffing costs one lead from the cuffer's inventory.
-    private boolean leadCost = true;
-    private boolean returnLeadOnRelease = true;
 
     // Vanilla interaction (right-click with a lead). See HandcuffListener.
     private boolean interactionEnabled = true;
     private Material cuffItem = Material.LEAD;
     private boolean requireSneak = false;
+    private boolean consumeCuffItem = false;
 
     /** cuffed UUID -> cuff. */
     private final Map<UUID, Cuff> cuffs = new ConcurrentHashMap<>();
@@ -92,14 +68,9 @@ public class HandcuffManager {
     private final Map<UUID, Long> pullingUntil = new ConcurrentHashMap<>();
     /** UUIDs -> last "you are handcuffed" message, to avoid spamming chat. */
     private final Map<UUID, Long> lastFrozenMessage = new HashMap<>();
-    /** cuffed UUID -> the invisible slime rendering their lead rope. */
-    private final Map<UUID, UUID> leadSlimes = new ConcurrentHashMap<>();
-    /** slime UUID -> cuffed UUID (reverse lookup, for damage/unleash guards). */
-    private final Map<UUID, UUID> slimeToCuffed = new ConcurrentHashMap<>();
 
     public HandcuffManager(HandcuffPlugin plugin) {
         this.plugin = plugin;
-        this.leadMarkerKey = new NamespacedKey(plugin, "handcuff-lead");
     }
 
     // ---- Config ----
@@ -113,42 +84,20 @@ public class HandcuffManager {
         followDistance = Math.max(0.5, plugin.getConfig().getDouble("leash.follow-distance", 2.0));
         pullDistance = Math.max(followDistance, plugin.getConfig().getDouble("leash.pull-distance", 3.0));
         teleportDistance = Math.max(pullDistance, plugin.getConfig().getDouble("leash.teleport-distance", 12.0));
-        visual = parseVisual(plugin.getConfig().getString("leash.visual", null));
+        particles = plugin.getConfig().getBoolean("leash.particles", true);
         persistCuffs = plugin.getConfig().getBoolean("persist-cuffs", true);
-        // lead.cost replaced the old interaction.consume-cuff-item key;
-        // the old key still works if the new one is absent.
-        leadCost = plugin.getConfig().getBoolean("lead.cost",
-                plugin.getConfig().getBoolean("interaction.consume-cuff-item", true));
-        returnLeadOnRelease = plugin.getConfig().getBoolean("lead.return-on-release", true);
         interactionEnabled = plugin.getConfig().getBoolean("interaction.enabled", true);
         cuffItem = parseMaterial(plugin.getConfig().getString("interaction.cuff-item", "LEAD"), Material.LEAD);
         requireSneak = plugin.getConfig().getBoolean("interaction.require-sneak", false);
-        // Switching away from the real lead removes every lead rope.
-        if (visual != Visual.LEAD) removeAllLeadVisuals();
+        consumeCuffItem = plugin.getConfig().getBoolean("interaction.consume-cuff-item", false);
         plugin.getLogger().info("Handcuff interaction: " + (interactionEnabled
                 ? "right-click with " + cuffItem + (requireSneak ? " while sneaking" : "")
-                + ", shears cut a cuff free."
+                + (consumeCuffItem ? " (consumed)" : "") + ", shears cut a cuff free."
                 : "disabled, commands only."));
         plugin.getLogger().info("Handcuff config: cuffers=" + cufferMode
                 + " (" + cufferUuids.size() + " listed), targets=" + targetMode
-                + " (" + targetUuids.size() + " listed), leash visual=" + visual
-                + " follow=" + followDistance + " pull=" + pullDistance + " teleport=" + teleportDistance
-                + ", lead cost=" + leadCost + " return-on-release=" + returnLeadOnRelease + ".");
-    }
-
-    private Visual parseVisual(String raw) {
-        if (raw == null) {
-            // Old configs used leash.particles: true/false.
-            if (plugin.getConfig().contains("leash.particles")
-                    && !plugin.getConfig().getBoolean("leash.particles", true)) return Visual.NONE;
-            return Visual.LEAD;
-        }
-        try {
-            return Visual.valueOf(raw.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            plugin.getLogger().warning("Handcuff: unknown leash.visual '" + raw + "', using LEAD.");
-            return Visual.LEAD;
-        }
+                + " (" + targetUuids.size() + " listed), leash follow=" + followDistance
+                + " pull=" + pullDistance + " teleport=" + teleportDistance + ".");
     }
 
     private Mode parseMode(String raw, Mode fallback, String path) {
@@ -203,13 +152,7 @@ public class HandcuffManager {
     public boolean interactionEnabled() { return interactionEnabled; }
     public Material cuffItem() { return cuffItem; }
     public boolean requireSneak() { return requireSneak; }
-    public Visual visual() { return visual; }
-    public boolean leadCost() { return leadCost; }
-
-    /** Is this entity one of our invisible lead slimes? */
-    public boolean isLeadSlime(UUID entityId) {
-        return entityId != null && slimeToCuffed.containsKey(entityId);
-    }
+    public boolean consumeCuffItem() { return consumeCuffItem; }
 
     /** May {@code sender} release {@code cuffed}? Original cuffer, console, or handcuff.admin. */
     public boolean canUncuff(CommandSender sender, UUID cuffed) {
@@ -233,86 +176,28 @@ public class HandcuffManager {
         return Map.copyOf(cuffs);
     }
 
-    /**
-     * Cuff {@code target} to {@code cuffer}. Caller must have checked
-     * permissions/config. Cuffing costs one lead from the cuffer's
-     * inventory (held stack first, like BetterPlayerLeads); without a
-     * lead it fails silently and returns false.
-     */
-    public boolean cuff(Player cuffer, Player target) {
-        // Creative players don't pay the lead cost (and get none back).
-        boolean leadTaken = false;
-        if (leadCost && cuffer.getGameMode() != org.bukkit.GameMode.CREATIVE) {
-            leadTaken = takeLead(cuffer);
-            if (!leadTaken) return false;
-        }
+    /** Cuff {@code target} to {@code cuffer}. Caller must have checked permissions/config. */
+    public void cuff(Player cuffer, Player target) {
         UUID cuffedId = target.getUniqueId();
-        cuffs.put(cuffedId, new Cuff(cuffer.getUniqueId(), cuffedId, System.currentTimeMillis(), leadTaken));
+        cuffs.put(cuffedId, new Cuff(cuffer.getUniqueId(), cuffedId, System.currentTimeMillis()));
         applyFreeze(target);
-        spawnLeadVisual(cuffer, target);
         saveCuffs();
         target.sendMessage(Component.text("You have been handcuffed by " + cuffer.getName()
                 + ". You cannot move — they will lead you around.", NamedTextColor.RED));
         cuffer.sendMessage(Component.text("You handcuffed " + target.getName() + ". Walk away and they will follow on the leash.",
                 NamedTextColor.GREEN));
         plugin.getLogger().info(cuffer.getName() + " handcuffed " + target.getName() + ".");
-        return true;
-    }
-
-    /** Take one lead from the cuffer's inventory (held stack first). */
-    private boolean takeLead(Player cuffer) {
-        ItemStack held = cuffer.getInventory().getItemInMainHand();
-        if (held.getType() == Material.LEAD) {
-            int left = held.getAmount() - 1;
-            cuffer.getInventory().setItemInMainHand(
-                    left <= 0 ? new ItemStack(Material.AIR) : new ItemStack(Material.LEAD, left));
-            return true;
-        }
-        ItemStack[] contents = cuffer.getInventory().getContents();
-        for (int i = 0; i < contents.length; i++) {
-            ItemStack stack = contents[i];
-            if (stack != null && stack.getType() == Material.LEAD) {
-                if (stack.getAmount() <= 1) {
-                    contents[i] = null;
-                } else {
-                    stack.setAmount(stack.getAmount() - 1);
-                }
-                cuffer.getInventory().setContents(contents);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Give the spent lead back to the cuffer (or drop it at their feet). */
-    private void returnLead(UUID cufferId, Location fallback) {
-        if (!returnLeadOnRelease) return;
-        Player cuffer = Bukkit.getPlayer(cufferId);
-        if (cuffer != null && cuffer.isOnline() && !cuffer.isDead()) {
-            java.util.Map<Integer, ItemStack> leftover =
-                    cuffer.getInventory().addItem(new ItemStack(Material.LEAD));
-            for (ItemStack item : leftover.values()) {
-                cuffer.getWorld().dropItemNaturally(cuffer.getLocation(), item);
-            }
-            return;
-        }
-        if (fallback != null && fallback.getWorld() != null) {
-            fallback.getWorld().dropItemNaturally(fallback, new ItemStack(Material.LEAD));
-        }
     }
 
     /** Release {@code cuffed}. Returns false if they were not cuffed. */
     public boolean uncuff(UUID cuffedId) {
         Cuff removed = cuffs.remove(cuffedId);
         if (removed == null) return false;
-        removeLeadVisual(cuffedId);
         Player cuffed = Bukkit.getPlayer(cuffedId);
-        Location leadDropAt = cuffed != null ? cuffed.getLocation() : null;
         if (cuffed != null) {
             removeFreeze(cuffed);
             cuffed.sendMessage(Component.text("Your handcuffs have been removed. You can move again.", NamedTextColor.GREEN));
         }
-        if (removed.leadTaken()) returnLead(removed.cuffer(), leadDropAt);
         Player cuffer = Bukkit.getPlayer(removed.cuffer());
         if (cuffer != null && !cuffer.getUniqueId().equals(cuffedId)) {
             cuffer.sendMessage(Component.text(nameOf(cuffedId) + " is no longer handcuffed.", NamedTextColor.YELLOW));
@@ -384,21 +269,13 @@ public class HandcuffManager {
         for (Cuff cuff : List.copyOf(cuffs.values())) {
             Player cuffer = Bukkit.getPlayer(cuff.cuffer());
             Player cuffed = Bukkit.getPlayer(cuff.cuffed());
-            if (cuffer == null || cuffed == null || !cuffer.isOnline() || !cuffed.isOnline()) {
-                // Nobody to show a lead to while either side is offline.
-                removeLeadVisual(cuff.cuffed());
-                continue;
-            }
+            if (cuffer == null || cuffed == null) continue;
+            if (!cuffer.isOnline() || !cuffed.isOnline()) continue;
 
             Location cufferLoc = cuffer.getLocation();
             Location cuffedLoc = cuffed.getLocation();
 
-            // The visual follows the cuffed player even while standing still.
-            if (visual == Visual.LEAD) {
-                updateLeadVisual(cuff, cuffer, cuffed);
-            } else if (visual == Visual.PARTICLES) {
-                drawLeash(cufferLoc, cuffedLoc);
-            }
+            if (particles) drawLeash(cufferLoc, cuffedLoc);
 
             // Different world / dimension: snap straight to the cuffer.
             if (!cuffedLoc.getWorld().equals(cufferLoc.getWorld())) {
@@ -480,120 +357,9 @@ public class HandcuffManager {
             }
         } catch (Exception e) {
             // Particles are cosmetic; never let them break the leash tick.
-            plugin.getLogger().warning("Handcuff: leash particles failed: " + e.getMessage());
+            particles = false;
+            plugin.getLogger().warning("Handcuff: leash particles failed, disabling them: " + e.getMessage());
         }
-    }
-
-    // ---- Real lead visual (BetterPlayerLeads style) ----
-    //
-    // The client only renders a lead rope between a leash holder and a
-    // leashed entity, and players cannot be leashed in vanilla. So, like
-    // BetterPlayerLeads, we spawn an invisible, size-1 slime at the
-    // cuffed player's eye and leash *it* to the cuffer. The rope the
-    // client draws then runs cuffer -> cuffed player, a genuine vanilla
-    // lead. The slime has no AI, makes no sound, cannot be hit, cannot
-    // collide, and is tagged so stray ones can be cleaned up on start.
-
-    private Team noCollisionTeam() {
-        try {
-            Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-            Team team = board.getTeam("handcuff-nocollision");
-            if (team == null) {
-                team = board.registerNewTeam("handcuff-nocollision");
-                team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-            }
-            return team;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** Where the rope attaches: just below the eyes, half a block back. */
-    private Location leadAnchor(Player cuffed) {
-        Location eye = cuffed.getEyeLocation();
-        Vector dir = eye.getDirection().normalize();
-        return eye.clone().subtract(0, 0.5, 0).subtract(dir.clone().multiply(0.5));
-    }
-
-    private void spawnLeadVisual(Player cuffer, Player cuffed) {
-        if (visual != Visual.LEAD) return;
-        if (!cuffer.isOnline() || !cuffed.isOnline()) return;
-        removeLeadVisual(cuffed.getUniqueId());
-        try {
-            Slime slime = cuffed.getWorld().spawn(leadAnchor(cuffed), Slime.class, entity -> {
-                entity.setSize(1);
-                entity.setAI(false);
-                entity.setSilent(true);
-                entity.setInvisible(true);
-                entity.setInvulnerable(true);
-                entity.setVisualFire(false);
-                entity.setCollidable(false);
-                entity.getCollidableExemptions().clear();
-                entity.getPersistentDataContainer().set(leadMarkerKey, PersistentDataType.BYTE, (byte) 1);
-            });
-            slime.setLeashHolder(cuffer);
-            leadSlimes.put(cuffed.getUniqueId(), slime.getUniqueId());
-            slimeToCuffed.put(slime.getUniqueId(), cuffed.getUniqueId());
-            Team team = noCollisionTeam();
-            if (team != null) team.addEntry(slime.getUniqueId().toString());
-        } catch (Exception e) {
-            plugin.getLogger().warning("Handcuff: could not spawn lead visual for "
-                    + cuffed.getName() + ": " + e.getMessage());
-        }
-    }
-
-    private void updateLeadVisual(Cuff cuff, Player cuffer, Player cuffed) {
-        UUID slimeId = leadSlimes.get(cuff.cuffed());
-        Entity found = slimeId == null ? null : Bukkit.getEntity(slimeId);
-        if (!(found instanceof Slime slime) || slime.isDead() || !slime.isValid()) {
-            spawnLeadVisual(cuffer, cuffed);
-            return;
-        }
-        try {
-            slime.teleport(leadAnchor(cuffed));
-            slime.setLeashHolder(cuffer);
-        } catch (Exception e) {
-            // Respawns next tick; don't spam the log.
-            removeLeadVisual(cuff.cuffed());
-        }
-    }
-
-    public void removeLeadVisual(UUID cuffedId) {
-        UUID slimeId = leadSlimes.remove(cuffedId);
-        if (slimeId == null) return;
-        slimeToCuffed.remove(slimeId);
-        try {
-            Team team = noCollisionTeam();
-            if (team != null) team.removeEntry(slimeId.toString());
-        } catch (Exception ignored) {
-        }
-        Entity slime = Bukkit.getEntity(slimeId);
-        if (slime != null) {
-            // setLeashHolder lives on Paper's Leashable, not on Entity.
-            if (slime instanceof io.papermc.paper.entity.Leashable leashable) {
-                leashable.setLeashHolder(null);
-            }
-            slime.remove();
-        }
-    }
-
-    public void removeAllLeadVisuals() {
-        for (UUID cuffedId : List.copyOf(leadSlimes.keySet())) removeLeadVisual(cuffedId);
-    }
-
-    /** Remove lead slimes left behind by a crash or an earlier run. */
-    public void cleanupStrayLeadVisuals() {
-        int removed = 0;
-        for (World world : Bukkit.getWorlds()) {
-            for (Slime slime : world.getEntitiesByClass(Slime.class)) {
-                if (slime.getPersistentDataContainer().has(leadMarkerKey, PersistentDataType.BYTE)) {
-                    slime.setLeashHolder(null);
-                    slime.remove();
-                    removed++;
-                }
-            }
-        }
-        if (removed > 0) plugin.getLogger().info("Handcuff: removed " + removed + " leftover lead visual(s).");
     }
 
     // ---- Persistence (cuffs.yml) ----
@@ -612,7 +378,6 @@ public class HandcuffManager {
                 entry.put("cuffed", cuff.cuffed().toString());
                 entry.put("cuffer", cuff.cuffer().toString());
                 entry.put("since", cuff.sinceMillis());
-                entry.put("lead-taken", cuff.leadTaken());
                 list.add(entry);
             }
             yaml.set("cuffs", list);
@@ -634,10 +399,7 @@ public class HandcuffManager {
                 UUID cuffed = UUID.fromString(String.valueOf(entry.get("cuffed")));
                 UUID cuffer = UUID.fromString(String.valueOf(entry.get("cuffer")));
                 long since = entry.get("since") instanceof Number n ? n.longValue() : System.currentTimeMillis();
-                // Cuffs saved before lead-taking existed never paid a lead,
-                // so none is returned for them.
-                boolean leadTaken = entry.get("lead-taken") instanceof Boolean b && b;
-                cuffs.put(cuffed, new Cuff(cuffer, cuffed, since, leadTaken));
+                cuffs.put(cuffed, new Cuff(cuffer, cuffed, since));
                 loaded++;
             } catch (Exception e) {
                 plugin.getLogger().warning("Handcuff: ignoring bad entry in cuffs.yml: " + entry);

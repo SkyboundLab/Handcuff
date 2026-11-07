@@ -6,7 +6,7 @@
 
     <groupId>dev.handcuff</groupId>
     <artifactId>handcuff</artifactId>
-    <version>1.2.0</version>
+    <version>1.1.1</version>
     <packaging>jar</packaging>
     <name>Handcuff</name>
     <description>Lets configured players handcuff other players: the cuffed player cannot move and is led around on a leash by the cuffer. Paper 26.3.</description>

@@ -10,17 +10,12 @@ import java.util.List;
  *
  * A configured player handcuffs another player by right-clicking them
  * with a lead, just like leading a mob — no command needed
- * (/handcuff &lt;player&gt; still works as a fallback). Cuffing costs one
- * lead from the cuffer's inventory, returned on release. The cuffed
- * player cannot move (PlayerMoveEvent is frozen, teleports / portals /
- * vehicles / flight are blocked) and the cuffer leads them around like
- * on a leash: a 1-tick task pulls the cuffed player back to ~2 blocks
- * behind the cuffer whenever they drift too far. The leash is a real
- * vanilla lead rope, rendered the way BetterPlayerLeads does it (an
- * invisible slime at the cuffed player's eye, leashed to the cuffer);
- * set leash.visual to PARTICLES or NONE in config.yml to change it.
- * Right-click again with the lead to release them, or cut them free
- * with shears.
+ * (/handcuff &lt;player&gt; still works as a fallback). The cuffed player
+ * cannot move (PlayerMoveEvent is frozen, teleports / portals / vehicles /
+ * flight are blocked) and the cuffer leads them around like on a leash:
+ * a 1-tick task pulls the cuffed player back to ~2 blocks behind the
+ * cuffer whenever they drift too far. Right-click again with the lead to
+ * release them, or cut them free with shears.
  *
  * Who can cuff / be cuffed is set in config.yml:
  *   cuffers.mode: ALL | LIST   + cuffers.players: [uuid, ...]
@@ -35,7 +30,6 @@ public class HandcuffPlugin extends JavaPlugin {
         saveDefaultConfig();
         manager = new HandcuffManager(this);
         manager.loadConfig();
-        manager.cleanupStrayLeadVisuals();
         manager.loadCuffs();
 
         // Re-apply the freeze to any cuffed players already online
@@ -67,7 +61,6 @@ public class HandcuffPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (manager != null) {
-            manager.removeAllLeadVisuals();
             manager.saveCuffs();
             // If cuffs are not persisted, release everyone so nobody is
             // left frozen; if they are persisted, keep the freeze in place

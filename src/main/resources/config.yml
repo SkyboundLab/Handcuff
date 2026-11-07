@@ -6,7 +6,6 @@
 #   Hold a lead and right-click a player to handcuff them (like leading a mob).
 #   Right-click them again with the lead to release them.
 #   Right-click them with shears to cut them free (shears take 1 durability).
-# Cuffing costs one lead from your inventory, given back on release.
 # Commands are only a fallback:
 #   /handcuff <player>    cuff a player (aliases: /cuff)
 #   /unhandcuff <player>  release a player you cuffed (aliases: /uncuff)
@@ -29,6 +28,9 @@ interaction:
   # If true, you must be sneaking while right-clicking to cuff someone
   # (fewer accidental cuffs, but an extra step).
   require-sneak: false
+  # If true, cuffing uses up one cuff-item (like a consumable). Default
+  # false: the lead is a reusable tool and stays in your hand.
+  consume-cuff-item: false
 
 # Who is allowed to handcuff others.
 cuffers:
@@ -46,25 +48,8 @@ targets:
   mode: ALL
   players: []
 
-# The lead itself. Cuffing costs one lead, taken from the cuffer's
-# inventory (the one in their hand first, like BetterPlayerLeads) —
-# no lead, no cuff. The lead is given back when the cuff is removed.
-lead:
-  cost: true
-  # Give the lead back when the cuff is removed: into the cuffer's
-  # inventory, or dropped at their feet if it is full / they are offline.
-  return-on-release: true
-
 # Leash behaviour. Distances are in blocks, measured cuffer <-> cuffed.
 leash:
-  # What the leash looks like — change this any time, /handcuff reload,
-  # no restart needed:
-  #   LEAD = a real vanilla lead rope, rendered the way BetterPlayerLeads
-  #          does it (an invisible slime at the cuffed player's eye is
-  #          leashed to the cuffer, so every client sees a proper lead).
-  #   PARTICLES = the old faint grey dotted line between the two players.
-  #   NONE = no visual at all.
-  visual: LEAD
   # How far behind the cuffer the cuffed player trails when being led.
   follow-distance: 2.0
   # Beyond this distance the cuffed player is pulled back towards the cuffer.
@@ -72,6 +57,8 @@ leash:
   # Beyond this distance (e.g. the cuffer teleported away) the cuffed
   # player is teleported straight to the cuffer instead of pulled step by step.
   teleport-distance: 12.0
+  # Show a faint particle line between cuffer and cuffed while cuffed.
+  particles: true
 
 # If true, a cuff survives a server restart / reload (saved to cuffs.yml
 # in the plugin folder). If false, everyone is released when the plugin

@@ -115,8 +115,6 @@ public class HandcuffCommand implements BasicCommand {
                     + "Cuff from in game, or use /handcuff from a player account.", NamedTextColor.RED));
             return;
         }
-        // Cuffing costs one lead from the inventory; without one it
-        // fails silently, like a denied cuff.
         manager.cuff(cuffer, target);
     }
 

@@ -9,11 +9,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerUnleashEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
@@ -114,9 +111,11 @@ public class HandcuffListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        // Cuffing costs one lead from the inventory (held stack first);
-        // without one it fails silently, like a denied cuff.
         manager.cuff(cuffer, target);
+        if (manager.consumeCuffItem() && cuffer.getGameMode() != GameMode.CREATIVE) {
+            held.setAmount(held.getAmount() - 1);
+            cuffer.getInventory().setItemInMainHand(held);
+        }
         event.setCancelled(true);
     }
 
@@ -130,41 +129,6 @@ public class HandcuffListener implements Listener {
             held.setAmount(0);
         }
         player.getInventory().setItemInMainHand(held);
-    }
-
-    /**
-     * The lead rope is held by an invisible slime (see HandcuffManager):
-     * it cannot be hurt, and the rope cannot be broken by unleashing it.
-     */
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onLeadSlimeDamage(EntityDamageEvent event) {
-        if (manager.isLeadSlime(event.getEntity().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onUnleash(PlayerUnleashEntityEvent event) {
-        if (manager.isLeadSlime(event.getEntity().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    /**
-     * Death ends a cuff, like BetterPlayerLeads: a dead cuffer drops
-     * their prisoners (the lead is returned), a dead prisoner is freed.
-     */
-    @EventHandler
-    public void onDeath(PlayerDeathEvent event) {
-        Player dead = event.getEntity();
-        if (manager.isCuffed(dead.getUniqueId())) {
-            manager.uncuff(dead.getUniqueId());
-        }
-        for (HandcuffManager.Cuff cuff : java.util.List.copyOf(manager.cuffs().values())) {
-            if (cuff.cuffer().equals(dead.getUniqueId())) {
-                manager.uncuff(cuff.cuffed());
-            }
-        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

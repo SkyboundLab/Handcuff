@@ -2,7 +2,7 @@ name: Handcuff
 version: ${project.version}
 main: dev.handcuff.HandcuffPlugin
 api-version: '26.3'
-description: Lets configured players handcuff other players with a lead. The cuffed player cannot move and is led around on a real vanilla lead rope, like BetterPlayerLeads.
+description: Lets configured players handcuff other players. The cuffed player cannot move and is led around on a leash by the cuffer.
 author: Muse
 website: https://example.invalid/handcuff
 folia-supported: true
