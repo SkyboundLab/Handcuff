@@ -493,6 +493,28 @@ public class HandcuffManager {
     // client draws then runs cuffer -> cuffed player, a genuine vanilla
     // lead. The slime has no AI, makes no sound, cannot be hit, cannot
     // collide, and is tagged so stray ones can be cleaned up on start.
+    //
+    // Vanilla breaks a leash — dropping a lead item — when the leashed
+    // entity gets more than 10 blocks from its holder, including when
+    // it is teleported that far. v1.2.0 kept the rope attached while
+    // teleporting the slime up to 12 blocks (and re-attached it every
+    // tick even when out of range), so the rope kept breaking, dropping
+    // leads, and stray slimes piled up as replacements spawned. The
+    // rules below make that impossible:
+    //   * the lead is only ever attached while the slime is within 9
+    //     blocks of the cuffer;
+    //   * the leash is detached (API detach drops nothing) before the
+    //     slime is teleported, and only re-attached once it is close;
+    //   * the slime is only teleported when it has actually drifted
+    //     from the anchor, and a failed teleport drops that slime
+    //     instead of leaving it stranded;
+    //   * a replacement is never spawned while a marked slime is
+    //     already near the anchor — it is re-adopted instead.
+
+    /** Vanilla breaks a leash past 10 blocks; stay a block inside that. */
+    private static final double LEASH_SAFE_RANGE = 9.0;
+    /** Only move the slime when it has drifted this far from the anchor. */
+    private static final double SLIME_MOVE_THRESHOLD = 0.75;
 
     private Team noCollisionTeam() {
         try {
@@ -518,9 +540,15 @@ public class HandcuffManager {
     private void spawnLeadVisual(Player cuffer, Player cuffed) {
         if (visual != Visual.LEAD) return;
         if (!cuffer.isOnline() || !cuffed.isOnline()) return;
+        Location anchor = leadAnchor(cuffed);
+        // Too far to leash: don't spawn yet — the pull brings them close
+        // and the tick spawns the rope then.
+        if (!anchor.getWorld().equals(cuffer.getWorld())
+                || anchor.distance(cuffer.getLocation()) > LEASH_SAFE_RANGE) return;
         removeLeadVisual(cuffed.getUniqueId());
+        removeStrayLeadVisualsNear(anchor, 8);
         try {
-            Slime slime = cuffed.getWorld().spawn(leadAnchor(cuffed), Slime.class, entity -> {
+            Slime slime = cuffed.getWorld().spawn(anchor, Slime.class, entity -> {
                 entity.setSize(1);
                 entity.setAI(false);
                 entity.setSilent(true);
@@ -528,6 +556,7 @@ public class HandcuffManager {
                 entity.setInvulnerable(true);
                 entity.setVisualFire(false);
                 entity.setCollidable(false);
+                entity.setRemoveWhenFarAway(false);
                 entity.getCollidableExemptions().clear();
                 entity.getPersistentDataContainer().set(leadMarkerKey, PersistentDataType.BYTE, (byte) 1);
             });
@@ -543,19 +572,114 @@ public class HandcuffManager {
     }
 
     private void updateLeadVisual(Cuff cuff, Player cuffer, Player cuffed) {
+        Location anchor = leadAnchor(cuffed);
+        boolean inRange = anchor.getWorld().equals(cuffer.getWorld())
+                && anchor.distance(cuffer.getLocation()) <= LEASH_SAFE_RANGE;
+
         UUID slimeId = leadSlimes.get(cuff.cuffed());
         Entity found = slimeId == null ? null : Bukkit.getEntity(slimeId);
-        if (!(found instanceof Slime slime) || slime.isDead() || !slime.isValid()) {
-            spawnLeadVisual(cuffer, cuffed);
-            return;
+        Slime slime = found instanceof Slime s && !s.isDead() && s.isValid() ? s : null;
+        if (slime == null) {
+            // Never spawn a second slime while a marked one is already
+            // sitting at the anchor (e.g. after a cross-world teleport
+            // the tracked lookup missed it) — re-adopt it instead.
+            slime = adoptNearbyLeadSlime(cuffed, anchor);
+            if (slime == null) {
+                if (inRange) spawnLeadVisual(cuffer, cuffed);
+                return;
+            }
         }
-        try {
-            slime.teleport(leadAnchor(cuffed));
-            slime.setLeashHolder(cuffer);
-        } catch (Exception e) {
-            // Respawns next tick; don't spam the log.
-            removeLeadVisual(cuff.cuffed());
+
+        // Move the slime only when it has actually drifted from the anchor.
+        boolean sameWorld = slime.getLocation().getWorld() != null
+                && slime.getLocation().getWorld().equals(anchor.getWorld());
+        double driftSq = sameWorld ? slime.getLocation().distanceSquared(anchor) : Double.MAX_VALUE;
+        if (driftSq > SLIME_MOVE_THRESHOLD * SLIME_MOVE_THRESHOLD) {
+            // Detach before teleporting: a leash active across a long
+            // teleport breaks in vanilla and drops a lead item. Detaching
+            // through the API drops nothing.
+            if (slime instanceof io.papermc.paper.entity.Leashable leashable) {
+                leashable.setLeashHolder(null);
+            }
+            boolean moved = false;
+            try {
+                moved = slime.teleport(anchor);
+            } catch (Exception ignored) {
+            }
+            if (!moved) {
+                // Teleport failed (e.g. across worlds) — drop this slime
+                // and spawn a fresh one in the right world next tick,
+                // instead of leaving it stranded and re-leashing it.
+                removeLeadVisual(cuff.cuffed());
+                return;
+            }
         }
+
+        // Only ever attach the lead while the slime is close to the
+        // cuffer. Attaching past 10 blocks breaks instantly in vanilla
+        // and drops a lead — every tick, if you keep re-attaching.
+        if (slime instanceof io.papermc.paper.entity.Leashable leashable) {
+            leashable.setLeashHolder(inRange ? cuffer : null);
+        }
+    }
+
+    /** Re-adopt an untracked marked slime already sitting at the anchor. */
+    private Slime adoptNearbyLeadSlime(Player cuffed, Location anchor) {
+        World world = anchor.getWorld();
+        if (world == null) return null;
+        for (Entity entity : world.getNearbyEntities(anchor, 3, 3, 3)) {
+            if (entity instanceof Slime candidate
+                    && candidate.getPersistentDataContainer().has(leadMarkerKey, PersistentDataType.BYTE)
+                    && !slimeToCuffed.containsKey(candidate.getUniqueId())) {
+                leadSlimes.put(cuffed.getUniqueId(), candidate.getUniqueId());
+                slimeToCuffed.put(candidate.getUniqueId(), cuffed.getUniqueId());
+                Team team = noCollisionTeam();
+                if (team != null) team.addEntry(candidate.getUniqueId().toString());
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** Remove untracked marked slimes near a spot, so they cannot pile up. */
+    private void removeStrayLeadVisualsNear(Location anchor, double radius) {
+        World world = anchor.getWorld();
+        if (world == null) return;
+        Set<UUID> tracked = new HashSet<>(slimeToCuffed.keySet());
+        for (Entity entity : world.getNearbyEntities(anchor, radius, radius, radius)) {
+            if (entity instanceof Slime stray
+                    && stray.getPersistentDataContainer().has(leadMarkerKey, PersistentDataType.BYTE)
+                    && !tracked.contains(stray.getUniqueId())) {
+                if (stray instanceof io.papermc.paper.entity.Leashable leashable) {
+                    leashable.setLeashHolder(null);
+                }
+                stray.remove();
+            }
+        }
+    }
+
+    /** One-line state for /handcuff debug. */
+    public String describeLeadVisual(UUID cuffedId) {
+        UUID slimeId = leadSlimes.get(cuffedId);
+        if (slimeId == null) return "none tracked";
+        Entity found = Bukkit.getEntity(slimeId);
+        if (found == null) return "tracked but not loaded";
+        if (!(found instanceof Slime)) return "tracked, wrong entity type";
+        boolean leashed = found instanceof io.papermc.paper.entity.Leashable leashable && leashable.isLeashed();
+        Location loc = found.getLocation();
+        return "loaded at " + loc.getWorld().getName() + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ()
+                + " valid=" + found.isValid() + " leashed=" + leashed;
+    }
+
+    /** How many marked lead slimes are loaded anywhere (strays included). */
+    public int countMarkedLeadSlimes() {
+        int count = 0;
+        for (World world : Bukkit.getWorlds()) {
+            for (Slime slime : world.getEntitiesByClass(Slime.class)) {
+                if (slime.getPersistentDataContainer().has(leadMarkerKey, PersistentDataType.BYTE)) count++;
+            }
+        }
+        return count;
     }
 
     public void removeLeadVisual(UUID cuffedId) {
