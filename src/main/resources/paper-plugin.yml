@@ -1,0 +1,19 @@
+name: Handcuff
+version: ${project.version}
+main: dev.handcuff.HandcuffPlugin
+api-version: '26.3'
+description: Lets configured players handcuff other players. The cuffed player cannot move and is led around on a leash by the cuffer.
+author: Muse
+website: https://example.invalid/handcuff
+folia-supported: true
+# NOTE: Paper plugins do NOT support YAML command declarations, and
+# JavaPlugin#getCommand throws during startup for Paper plugins.
+# /handcuff and /unhandcuff are registered in code with
+# JavaPlugin#registerCommand (Brigadier BasicCommand) — see HandcuffPlugin.
+permissions:
+  handcuff.use:
+    description: Allows handcuffing / unhandcuffing players you are allowed to cuff (see config.yml)
+    default: true
+  handcuff.admin:
+    description: Allows uncuffing anyone, listing all cuffs and reloading the config
+    default: op

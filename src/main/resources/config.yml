@@ -1,0 +1,67 @@
+# Handcuff — Paper 26.3
+# One player handcuffs another: the cuffed player cannot move, and the
+# cuffer leads them around like on a leash.
+#
+# No command needed — it works like vanilla:
+#   Hold a lead and right-click a player to handcuff them (like leading a mob).
+#   Right-click them again with the lead to release them.
+#   Right-click them with shears to cut them free (shears take 1 durability).
+# Commands are only a fallback:
+#   /handcuff <player>    cuff a player (aliases: /cuff)
+#   /unhandcuff <player>  release a player you cuffed (aliases: /uncuff)
+#   /handcuff list        list everyone currently cuffed
+#   /handcuff reload      reload this file (needs handcuff.admin)
+#
+# Who can cuff, and who can be cuffed, is controlled here — not by
+# permissions alone. A player still needs the handcuff.use permission
+# (granted to everyone by default), but the lists below are the real gate.
+# Console can always cuff / uncuff anyone (it is not a player).
+
+# Vanilla interaction: right-click to cuff / release.
+interaction:
+  # false = commands only, right-clicking does nothing.
+  enabled: true
+  # Item to hold while right-clicking a player to cuff them.
+  # LEAD is the vanilla item for leading something around. Use NONE for
+  # an empty hand, or any other material name (e.g. STRING, TRIPWIRE_HOOK).
+  cuff-item: LEAD
+  # If true, you must be sneaking while right-clicking to cuff someone
+  # (fewer accidental cuffs, but an extra step).
+  require-sneak: false
+  # If true, cuffing uses up one cuff-item (like a consumable). Default
+  # false: the lead is a reusable tool and stays in your hand.
+  consume-cuff-item: false
+
+# Who is allowed to handcuff others.
+cuffers:
+  # ALL = every player may handcuff. LIST = only the UUIDs below may.
+  mode: LIST
+  players:
+    # Put one UUID per line, in quotes. Get a player's UUID with
+    # /handcuff uuid <player> in game, or from https://api.mojang.com
+    # Example:
+    # - "123e4567-e89b-12d3-a456-426614174000"
+
+# Who is allowed to be handcuffed.
+targets:
+  # ALL = anyone may be cuffed. LIST = only the UUIDs below may be cuffed.
+  mode: ALL
+  players: []
+
+# Leash behaviour. Distances are in blocks, measured cuffer <-> cuffed.
+leash:
+  # How far behind the cuffer the cuffed player trails when being led.
+  follow-distance: 2.0
+  # Beyond this distance the cuffed player is pulled back towards the cuffer.
+  pull-distance: 3.0
+  # Beyond this distance (e.g. the cuffer teleported away) the cuffed
+  # player is teleported straight to the cuffer instead of pulled step by step.
+  teleport-distance: 12.0
+  # Show a faint particle line between cuffer and cuffed while cuffed.
+  particles: true
+
+# If true, a cuff survives a server restart / reload (saved to cuffs.yml
+# in the plugin folder). If false, everyone is released when the plugin
+# disables. Either way, a cuff survives the cuffed or the cuffer logging
+# out and back in while the server is running.
+persist-cuffs: true
