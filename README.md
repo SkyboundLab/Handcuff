@@ -3,7 +3,7 @@
 Lets a configured player handcuff another player. The cuffed player
 cannot move, and the cuffer leads them around like on a leash.
 
-Built 2026-11-07 against Paper API `26.3.build.244-stable`, Java 21.
+Built 2026-11-07 against Paper API `26.3.build.244-stable`, Java 25.
 Jar: `target/handcuff-1.1.0.jar`
 
 ## How to use — no commands needed
