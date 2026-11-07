@@ -80,14 +80,12 @@ public class HandcuffCommand implements BasicCommand {
     }
 
     private void executeCuff(CommandSender sender, String targetName) {
+        // A denied cuff attempt fails silently — no message.
         if (!sender.hasPermission("handcuff.use")) {
-            sender.sendMessage(Component.text("You don't have permission to handcuff players.", NamedTextColor.RED));
             return;
         }
         Player cuffer = sender instanceof Player p ? p : null;
         if (cuffer != null && !manager.canCuff(cuffer.getUniqueId())) {
-            sender.sendMessage(Component.text("You are not allowed to handcuff anyone. "
-                    + "Ask an admin to add your UUID under cuffers in config.yml (or set cuffers.mode to ALL).", NamedTextColor.RED));
             return;
         }
         Player target = Bukkit.getPlayerExact(targetName);
@@ -100,8 +98,6 @@ public class HandcuffCommand implements BasicCommand {
             return;
         }
         if (!manager.canBeCuffed(target.getUniqueId())) {
-            sender.sendMessage(Component.text(target.getName() + " cannot be handcuffed "
-                    + "(not in targets in config.yml).", NamedTextColor.RED));
             return;
         }
         if (manager.isCuffed(target.getUniqueId())) {

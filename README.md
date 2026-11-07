@@ -22,6 +22,11 @@ Commands are only a fallback: `/handcuff <player>` (`/cuff`),
 `/handcuff uuid <player>`. Only the original cuffer, console, or
 `handcuff.admin` can release someone.
 
+If someone tries to cuff a player they are not allowed to cuff
+(not in `cuffers`, no `handcuff.use` permission, or the target is not
+in `targets`), it fails silently — no message, just like right-clicking
+a player with a lead does nothing in vanilla.
+
 ## Install
 
 Drop the jar in `plugins/`, restart. Edit

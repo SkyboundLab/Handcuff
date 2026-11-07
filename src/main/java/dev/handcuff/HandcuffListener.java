@@ -95,20 +95,19 @@ public class HandcuffListener implements Listener {
         if (heldType != manager.cuffItem()) return;
         if (manager.requireSneak() && !cuffer.isSneaking()) return;
 
+        // A denied cuff attempt fails silently — no message, just like
+        // right-clicking a player with a lead does nothing in vanilla.
+        // (Releasing someone you are not allowed to release still tells
+        // you why, see the cuffed branch above.)
         if (!cuffer.hasPermission("handcuff.use")) {
-            cuffer.sendMessage(Component.text("You don't have permission to handcuff players.", NamedTextColor.RED));
             event.setCancelled(true);
             return;
         }
         if (!manager.canCuff(cuffer.getUniqueId())) {
-            cuffer.sendMessage(Component.text("You are not allowed to handcuff anyone. "
-                    + "Ask an admin to add your UUID under cuffers in config.yml (or set cuffers.mode to ALL).", NamedTextColor.RED));
             event.setCancelled(true);
             return;
         }
         if (!manager.canBeCuffed(target.getUniqueId())) {
-            cuffer.sendMessage(Component.text(target.getName() + " cannot be handcuffed "
-                    + "(not in targets in config.yml).", NamedTextColor.RED));
             event.setCancelled(true);
             return;
         }
