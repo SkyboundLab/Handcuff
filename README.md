@@ -66,7 +66,10 @@ real gate), `handcuff.admin` (default: op).
 
 - Cuffed: `PlayerMoveEvent` is frozen (looking around still works),
   walk/fly speed set to 0, flight/gliding/vehicles/portals/teleports
-  (ender pearl, chorus, `/tp`, …) are all blocked.
+  (ender pearl, chorus, `/tp`, …) are all blocked. Cuffed players cannot
+  fight back: any damage they deal (melee, bow, projectiles, TNT, potions,
+  fire) is cancelled, bows/projectiles cannot fire, and world use (place/
+  break blocks, buckets, block interaction) is blocked while cuffed.
 - Leash: a 1-tick task pulls the cuffed player to ~2 blocks behind the
   cuffer once they are >3 blocks away, and teleports them to the cuffer
   past 12 blocks or across worlds/dimensions. Faint grey particles draw

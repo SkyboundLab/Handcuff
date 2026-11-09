@@ -68,6 +68,8 @@ public class HandcuffManager {
     private final Map<UUID, Long> pullingUntil = new ConcurrentHashMap<>();
     /** UUIDs -> last "you are handcuffed" message, to avoid spamming chat. */
     private final Map<UUID, Long> lastFrozenMessage = new HashMap<>();
+    /** UUIDs -> last "you cannot attack" message, to avoid spamming chat. */
+    private final Map<UUID, Long> lastFightMessage = new HashMap<>();
 
     public HandcuffManager(HandcuffPlugin plugin) {
         this.plugin = plugin;
@@ -251,6 +253,15 @@ public class HandcuffManager {
         if (last != null && now - last < 2000L) return;
         lastFrozenMessage.put(player.getUniqueId(), now);
         player.sendActionBar(Component.text("You are handcuffed — you cannot move.", NamedTextColor.RED));
+    }
+
+    /** Throttled "you cannot attack" notice for a handcuffed player trying to fight back. */
+    public void notifyCantFight(Player player) {
+        long now = System.currentTimeMillis();
+        Long last = lastFightMessage.get(player.getUniqueId());
+        if (last != null && now - last < 2000L) return;
+        lastFightMessage.put(player.getUniqueId(), now);
+        player.sendActionBar(Component.text("You are handcuffed — you cannot attack.", NamedTextColor.RED));
     }
 
     // ---- Leash pull ----

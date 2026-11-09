@@ -12,7 +12,9 @@ import java.util.List;
  * with a lead, just like leading a mob — no command needed
  * (/handcuff &lt;player&gt; still works as a fallback). The cuffed player
  * cannot move (PlayerMoveEvent is frozen, teleports / portals / vehicles /
- * flight are blocked) and the cuffer leads them around like on a leash:
+ * flight are blocked), cannot fight back (all damage, projectiles, fire and
+ * world interaction are cancelled), and the cuffer leads them around like
+ * on a leash:
  * a 1-tick task pulls the cuffed player back to ~2 blocks behind the
  * cuffer whenever they drift too far. Right-click again with the lead to
  * release them, or cut them free with shears.
