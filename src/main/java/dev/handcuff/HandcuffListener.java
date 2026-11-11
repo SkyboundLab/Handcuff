@@ -37,17 +37,10 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 
-/**
- * Stops a handcuffed player moving under their own power, stops them
- * escaping the leash by teleporting, portal, vehicle or flight, and stops
- * them fighting back: a cuffed player cannot deal damage (melee, bow,
- * projectiles, TNT, potions, fire), cannot shoot or throw projectiles,
- * and cannot interact with the world (place/break blocks, buckets, or
- * right-click use) while cuffed.
- *
- * The leash tick (HandcuffManager.tick) moves them with a plugin teleport;
- * those teleports are marked via markPulling() and are allowed through.
- */
+// Blocks a cuffed player from moving under their own power, escaping by
+// teleport / portal / vehicle / flight, fighting back, or interacting with
+// the world. Leash teleports from HandcuffManager.tick are flagged via
+// markPulling() and allowed through.
 public class HandcuffListener implements Listener {
 
     private final HandcuffManager manager;
@@ -56,24 +49,14 @@ public class HandcuffListener implements Listener {
         this.manager = manager;
     }
 
-    /**
-     * Vanilla-friendly cuffing: no command needed.
-     * <ul>
-     *   <li>Right-click a player while holding a lead (the configured
-     *   cuff item) to handcuff them — just like leading a mob.</li>
-     *   <li>Right-click them again with the lead to release them.</li>
-     *   <li>Right-click them with shears to cut them free, like cutting
-     *   a lead — the shears take 1 durability, as in vanilla.</li>
-     * </ul>
-     * The config lists still decide who may cuff / be cuffed, and only
-     * the original cuffer may release someone. Anything that
-     * is not a cuff attempt is left alone, so normal right-clicking
-     * (trading, etc.) still works.
-     */
+    // Right-click a player holding the cuff item (lead by default) to cuff
+    // them, right-click again to release, or use shears to cut them free
+    // (1 durability, like vanilla). Config lists decide who may cuff; only
+    // the original cuffer may release. Other right-clicks pass through.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         Player cuffer = event.getPlayer();
-        // A handcuffed player cannot use their hands at all — they cannot
+        // A handcuffed player cannot use their hands at all. They cannot
         // cuff or release anyone, fight back, or interact with entities.
         if (manager.isCuffed(cuffer.getUniqueId())) {
             event.setCancelled(true);
@@ -119,7 +102,7 @@ public class HandcuffListener implements Listener {
         if (heldType != manager.cuffItem()) return;
         if (manager.requireSneak() && !cuffer.isSneaking()) return;
 
-        // A denied cuff attempt fails silently — no message, just like
+        // A denied cuff attempt fails silently: no message, just like
         // right-clicking a player with a lead does nothing in vanilla.
         // (Releasing someone you are not allowed to release still tells
         // you why, see the cuffed branch above.)
@@ -143,7 +126,7 @@ public class HandcuffListener implements Listener {
         event.setCancelled(true);
     }
 
-    /** Damage the held item by 1 (shears), breaking it at max durability — vanilla behaviour. */
+    /** Damage the held item by 1 (shears), breaking it at max durability. Vanilla behaviour. */
     private void damageHeld(Player player, ItemStack held) {
         if (player.getGameMode() == GameMode.CREATIVE) return;
         if (!(held.getItemMeta() instanceof Damageable damageable)) return;
@@ -216,12 +199,8 @@ public class HandcuffListener implements Listener {
         }
     }
 
-    /**
-     * Resolve the player who actually caused {@code entity}, if any: the
-     * player themselves, a projectile's shooter, a lingering cloud's source,
-     * or primed TNT's source. Used so indirect fight-backs (bow, potion,
-     * TNT, flame) are still attributed to the cuffed player.
-     */
+    // Resolves the player behind an entity: the player themselves, a
+    // projectile's shooter, a lingering cloud's source, or TNT's source.
     private Player attackerOf(Entity entity) {
         if (entity == null) return null;
         if (entity instanceof Player player) return player;
@@ -238,11 +217,8 @@ public class HandcuffListener implements Listener {
         return null;
     }
 
-    /**
-     * A handcuffed player cannot fight back: any damage they deal — melee,
-     * arrows, tridents, snowballs, potions, fireballs, or TNT they primed —
-     * is cancelled. Damage dealt to them is unaffected.
-     */
+    // A cuffed player cannot deal damage (melee, arrows, potions, TNT,
+    // fire). Damage dealt to them is unaffected.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         Player attacker = attackerOf(event.getDamager());
@@ -301,13 +277,8 @@ public class HandcuffListener implements Listener {
         }
     }
 
-    /**
-     * A handcuffed player cannot use the world to fight back: no placing
-     * blocks (TNT, anvil, lava blocks, ...), no breaking blocks (dropping
-     * the cuffer), no buckets (lava), no lighting blocks on fire, and no
-     * block/air interaction at all (flint & steel, beds, ...). Damage is
-     * cancelled above as well; these stop the fight before it starts.
-     */
+    // A cuffed player cannot place or break blocks, use buckets, ignite
+    // blocks, or interact with blocks/air at all.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
@@ -372,7 +343,7 @@ public class HandcuffListener implements Listener {
             return;
         }
         // If a cuffer logs out, their prisoners stay cuffed until they
-        // return — tell the cuffed players.
+        // return. Tell the cuffed players.
         for (HandcuffManager.Cuff cuff : manager.cuffs().values()) {
             if (cuff.cuffer().equals(player.getUniqueId())) {
                 Player cuffed = org.bukkit.Bukkit.getPlayer(cuff.cuffed());

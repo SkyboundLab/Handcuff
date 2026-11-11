@@ -9,7 +9,7 @@ folia-supported: true
 # NOTE: Paper plugins do NOT support YAML command declarations, and
 # JavaPlugin#getCommand throws during startup for Paper plugins.
 # /handcuff and /unhandcuff are registered in code with
-# JavaPlugin#registerCommand (Brigadier BasicCommand) — see HandcuffPlugin.
+# JavaPlugin#registerCommand (Brigadier BasicCommand). See HandcuffPlugin.
 permissions:
   handcuff.use:
     description: Allows handcuffing / unhandcuffing players you are allowed to cuff (see config.yml)

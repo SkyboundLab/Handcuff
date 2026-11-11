@@ -1,8 +1,8 @@
-# Handcuff — Paper 26.3
+# Handcuff for Paper 26.3
 # One player handcuffs another: the cuffed player cannot move, and the
 # cuffer leads them around like on a leash.
 #
-# No command needed — it works like vanilla:
+# No command needed. It works like vanilla:
 #   Hold a lead and right-click a player to handcuff them (like leading a mob).
 #   Right-click them again with the lead to release them.
 #   Right-click them with shears to cut them free (shears take 1 durability).
@@ -12,7 +12,7 @@
 #   /handcuff list        list everyone currently cuffed
 #   /handcuff reload      reload this file (needs handcuff.admin)
 #
-# Who can cuff, and who can be cuffed, is controlled here — not by
+# Who can cuff, and who can be cuffed, is controlled here, not by
 # permissions alone. A player still needs the handcuff.use permission
 # (granted to everyone by default), but the lists below are the real gate.
 # Console can always cuff / uncuff anyone (it is not a player).

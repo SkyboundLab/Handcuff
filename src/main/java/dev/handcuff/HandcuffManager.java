@@ -26,14 +26,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Core Handcuff state: who may cuff / be cuffed (config), who is cuffed
- * right now, the leash follow tick, and persistence to cuffs.yml.
- *
- * A cuff is cuffer-UUID -> cuffed-UUID. The cuffed player cannot move
- * (see HandcuffListener) and the tick below drags them after the cuffer
- * whenever they get too far away — the leash.
- */
+// Core state: who may cuff / be cuffed (config), current cuffs, the leash
+// tick, and persistence to cuffs.yml. A cuff is cuffer UUID -> cuffed UUID;
+// the tick drags the cuffed player after the cuffer when they drift too far.
 public class HandcuffManager {
 
     public enum Mode { ALL, LIST }
@@ -185,7 +180,7 @@ public class HandcuffManager {
         applyFreeze(target);
         saveCuffs();
         target.sendMessage(Component.text("You have been handcuffed by " + cuffer.getName()
-                + ". You cannot move — they will lead you around.", NamedTextColor.RED));
+                + ". You cannot move. They will lead you around.", NamedTextColor.RED));
         cuffer.sendMessage(Component.text("You handcuffed " + target.getName() + ". Walk away and they will follow on the leash.",
                 NamedTextColor.GREEN));
         plugin.getLogger().info(cuffer.getName() + " handcuffed " + target.getName() + ".");
@@ -252,7 +247,7 @@ public class HandcuffManager {
         Long last = lastFrozenMessage.get(player.getUniqueId());
         if (last != null && now - last < 2000L) return;
         lastFrozenMessage.put(player.getUniqueId(), now);
-        player.sendActionBar(Component.text("You are handcuffed — you cannot move.", NamedTextColor.RED));
+        player.sendActionBar(Component.text("You are handcuffed. You cannot move.", NamedTextColor.RED));
     }
 
     /** Throttled "you cannot attack" notice for a handcuffed player trying to fight back. */
@@ -261,7 +256,7 @@ public class HandcuffManager {
         Long last = lastFightMessage.get(player.getUniqueId());
         if (last != null && now - last < 2000L) return;
         lastFightMessage.put(player.getUniqueId(), now);
-        player.sendActionBar(Component.text("You are handcuffed — you cannot attack.", NamedTextColor.RED));
+        player.sendActionBar(Component.text("You are handcuffed. You cannot attack.", NamedTextColor.RED));
     }
 
     // ---- Leash pull ----

@@ -5,24 +5,11 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.List;
 
-/**
- * Handcuff — Paper 26.3.
- *
- * A configured player handcuffs another player by right-clicking them
- * with a lead, just like leading a mob — no command needed
- * (/handcuff &lt;player&gt; still works as a fallback). The cuffed player
- * cannot move (PlayerMoveEvent is frozen, teleports / portals / vehicles /
- * flight are blocked), cannot fight back (all damage, projectiles, fire and
- * world interaction are cancelled), and the cuffer leads them around like
- * on a leash:
- * a 1-tick task pulls the cuffed player back to ~2 blocks behind the
- * cuffer whenever they drift too far. Right-click again with the lead to
- * release them, or cut them free with shears.
- *
- * Who can cuff / be cuffed is set in config.yml:
- *   cuffers.mode: ALL | LIST   + cuffers.players: [uuid, ...]
- *   targets.mode: ALL | LIST   + targets.players: [uuid, ...]
- */
+// Handcuff: right-click a player with a lead to cuff them, like leading a
+// mob. The cuffed player cannot move, fight, or interact, and a 1-tick task
+// pulls them along behind the cuffer like on a leash. Right-click again to
+// release, or cut them free with shears. /handcuff <player> works as a
+// fallback. Who can cuff / be cuffed is set in config.yml.
 public class HandcuffPlugin extends JavaPlugin {
 
     private HandcuffManager manager;
@@ -42,7 +29,7 @@ public class HandcuffPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new HandcuffListener(manager), this);
         // Paper plugins must register commands via registerCommand, not
-        // getCommand()/plugin.yml — getCommand throws during startup.
+        // getCommand()/plugin.yml. getCommand throws during startup.
         registerCommand("handcuff", "Handcuff a player so they cannot move and follow you on a leash",
                 List.of("cuff"), new HandcuffCommand(this, manager, false));
         registerCommand("unhandcuff", "Release a handcuffed player",

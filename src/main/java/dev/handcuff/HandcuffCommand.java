@@ -12,21 +12,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-/**
- * /handcuff and /unhandcuff — Paper Brigadier commands (BasicCommand).
- * Paper plugins cannot use getCommand()/plugin.yml commands; they must
- * register via JavaPlugin#registerCommand with a BasicCommand.
- *
- * /handcuff <player>   cuff a player
- * /handcuff list       list current cuffs
- * /handcuff reload     reload config.yml (handcuff.admin)
- * /handcuff uuid <player>  show a player's UUID, for filling in config.yml
- * /unhandcuff <player> release a player
- *
- * Who may cuff is decided by config.yml (cuffers mode ALL/LIST), not just
- * by permission: handcuff.use (default: everyone) is also required.
- * Uncuffing is allowed for the original cuffer or console.
- */
+// /handcuff and /unhandcuff, registered via JavaPlugin#registerCommand with
+// a BasicCommand (Paper plugins have no plugin.yml commands). Subcommands:
+// <player>, list, reload, uuid. Who may cuff comes from config.yml plus the
+// handcuff.use permission. Only the original cuffer (or console) may release.
 public class HandcuffCommand implements BasicCommand {
 
     private final HandcuffPlugin plugin;
@@ -80,7 +69,7 @@ public class HandcuffCommand implements BasicCommand {
     }
 
     private void executeCuff(CommandSender sender, String targetName) {
-        // A denied cuff attempt fails silently — no message.
+        // A denied cuff attempt fails silently: no message.
         if (!sender.hasPermission("handcuff.use")) {
             return;
         }
@@ -108,7 +97,7 @@ public class HandcuffCommand implements BasicCommand {
         }
         if (cuffer == null) {
             // Console cuffing: no player to be the cuffer, so the console
-            // acts as cuffer — but the leash needs a player to follow.
+            // acts as cuffer, but the leash needs a player to follow.
             // Cuff them frozen in place.
             // To keep the leash meaningful, require a player cuffer instead.
             sender.sendMessage(Component.text("Console cannot be a cuffer (the leash needs a player to follow). "
@@ -174,13 +163,13 @@ public class HandcuffCommand implements BasicCommand {
                     ? cuffed.getWorld().getName() + " (" + cuffed.getLocation().getBlockX()
                     + ", " + cuffed.getLocation().getBlockY() + ", " + cuffed.getLocation().getBlockZ() + ")"
                     : "offline";
-            sender.sendMessage(Component.text("  " + manager.nameOf(cuff.cuffed()) + " — cuffed by "
-                    + manager.nameOf(cuff.cuffer()) + " — " + where, NamedTextColor.GRAY));
+            sender.sendMessage(Component.text("  " + manager.nameOf(cuff.cuffed()) + ", cuffed by "
+                    + manager.nameOf(cuff.cuffer()) + ", at " + where, NamedTextColor.GRAY));
         }
     }
 
     private void sendUsage(CommandSender sender) {
-        sender.sendMessage(Component.text("Handcuff — no command needed: right-click a player with a lead to cuff them, right-click again to release, or cut them free with shears.", NamedTextColor.AQUA));
+        sender.sendMessage(Component.text("Handcuff: no command needed. Right-click a player with a lead to cuff them, right-click again to release, or cut them free with shears.", NamedTextColor.AQUA));
         sender.sendMessage(Component.text("  Commands (fallback): /handcuff <player>  /unhandcuff <player>  /handcuff list  /handcuff reload  /handcuff uuid <player>", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  Who can cuff is set in config.yml (cuffers mode ALL or a UUID list).", NamedTextColor.GRAY));
     }
