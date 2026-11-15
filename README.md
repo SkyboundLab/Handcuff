@@ -1,20 +1,30 @@
 # Handcuff
 
-Handcuff another player with a lead. They cannot move and trail behind you on a leash until you let them go. Paper 26.3.
+Handcuff another player with a lead. They cannot move and trail behind you on a leash until you let them go. Built for Paper 26.3.
 
 ## Use
 
-Hold a lead and right-click a player to cuff them. Right-click them again with the lead to release, or right-click with shears to cut them free (shears lose 1 durability, as in vanilla).
+Hold a lead and right-click a player to cuff them. Right-click them again with the lead to release them, or right-click with shears to cut them free. Shears lose 1 durability, the same as in vanilla.
 
-Fallback commands: `/handcuff <player>` (`/cuff`), `/unhandcuff <player>` (`/uncuff`), `/handcuff list`, `/handcuff reload`, `/handcuff uuid <player>`. Only the original cuffer, console, or `handcuff.admin` can release someone.
+A refused cuff fails silently, with no message.
 
-A denied cuff attempt fails silently, just like right-clicking a player with a lead does nothing in vanilla.
+While cuffed, a player cannot move, teleport, fight or interact with the world.
 
-While cuffed a player cannot move, teleport, fight, or interact with the world.
+## Commands
+
+These are a fallback for when you do not want to use a lead:
+
+- `/handcuff <player>`, alias `/cuff`: cuff a player.
+- `/unhandcuff <player>`, alias `/uncuff`: release a player.
+- `/handcuff list`: list everyone who is cuffed.
+- `/handcuff reload`: reload the config.
+- `/handcuff uuid <player>`: print a player's UUID for the config.
+
+Only the player who did the cuffing, the console, or someone with `handcuff.admin` can release a cuffed player.
 
 ## Install
 
-Drop the jar in `plugins/`, restart, edit `plugins/Handcuff/config.yml`, then `/handcuff reload` in game.
+Put the jar in `plugins/` and restart the server. Edit `plugins/Handcuff/config.yml`, then run `/handcuff reload` in game.
 
 ## Config
 
@@ -38,10 +48,15 @@ leash:
 persist-cuffs: true        # cuffs survive a restart (saved to cuffs.yml)
 ```
 
-Default is safe: with `cuffers.mode: LIST` and an empty list, nobody can cuff anyone until you add a UUID (get one in game with `/handcuff uuid <player>`) or set the mode to `ALL`. Cuffs survive the cuffed or the cuffer logging out, and with `persist-cuffs: true` a server restart.
+The default config blocks cuffing: `cuffers.mode: LIST` with an empty list means nobody can cuff anyone until you add a UUID or set the mode to `ALL`. Get a UUID in game with `/handcuff uuid <player>`.
 
-Permissions: `handcuff.use` (default: everyone; the config lists are the real gate), `handcuff.admin` (default: op).
+A cuff survives the cuffed player or the cuffer logging out. With `persist-cuffs: true` it also survives a server restart.
+
+## Permissions
+
+- `handcuff.use` (everyone by default): cuff and uncuff. The config lists are the real gate.
+- `handcuff.admin` (op by default): uncuff anyone and reload the config.
 
 ## Build
 
-`mvn package` (Paper 26.3, Java 25).
+Run `mvn package`. It builds against Paper 26.3 with Java 25.
