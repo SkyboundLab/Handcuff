@@ -6,9 +6,7 @@ Hold a lead and right-click a player to cuff them. Right-click again with the le
 
 ## Commands
 
-Fallbacks for when you would rather not use a lead:
-
-- `/cuff <player>` and `/uncuff <player>`
+- `/cuff <player>` cuffs a player and `/uncuff <player>` releases one
 - `/handcuff list` shows everyone who is cuffed
 - `/handcuff reload` reloads the config (admin)
 - `/handcuff uuid <player>` prints a UUID for the config
@@ -17,4 +15,4 @@ Only the cuffer, the console or an admin can release a cuffed player. Cuffs surv
 
 ## Config
 
-`plugins/Handcuff/config.yml` decides who may cuff and who may be cuffed, the cuff item, sneak and consume rules, leash distances, particles and persistence. With the default `cuffers.mode: LIST` and an empty list, nobody can cuff anyone until you add a UUID.
+`plugins/Handcuff/config.yml` decides who may cuff and who may be cuffed, and sets the cuff item, the leash distances and persistence. With the default `cuffers.mode: LIST` and an empty list, nobody can cuff anyone until you add a UUID.
